@@ -790,7 +790,7 @@ public class CodeSmellsAndVulnerabilitiesTests
                 }
             });
 
-        var handler = new UpdateMemoryCommandHandler(eventStoreMock.Object, Mock.Of<IEventBus>());
+        var handler = new UpdateMemoryCommandHandler(eventStoreMock.Object);
         var command = new UpdateMemoryCommand(memoryId, "user-attacker", new Dictionary<string, string> { { "RawText", "Hacked text" } });
 
         // Act
@@ -819,7 +819,7 @@ public class CodeSmellsAndVulnerabilitiesTests
                 }
             });
 
-        var handler = new DeleteMemoryCommandHandler(eventStoreMock.Object, Mock.Of<IEventBus>());
+        var handler = new DeleteMemoryCommandHandler(eventStoreMock.Object);
         var command = new DeleteMemoryCommand(memoryId, "Attacking delete", "user-attacker");
 
         // Act
@@ -850,7 +850,6 @@ public class CodeSmellsAndVulnerabilitiesTests
 
         var handler = new CompressMemoryCommandHandler(
             eventStoreMock.Object,
-            Mock.Of<IEventBus>(),
             Mock.Of<ICompressionService>(),
             NullLogger<CompressMemoryCommandHandler>.Instance);
 
@@ -880,8 +879,8 @@ public class CodeSmellsAndVulnerabilitiesTests
 
         var handler = new ConsolidateMemoriesCommandHandler(
             Mock.Of<IEventStore>(),
-            Mock.Of<IEventBus>(),
             aiFactoryMock.Object,
+            Mock.Of<IReadModelRepository>(),
             NullLogger<ConsolidateMemoriesCommandHandler>.Instance);
 
         var command = new ConsolidateMemoriesCommand(
@@ -916,7 +915,6 @@ public class CodeSmellsAndVulnerabilitiesTests
             readRepoMock.Object,
             Mock.Of<IRetentionQueryStore>(),
             Mock.Of<IEventStore>(),
-            Mock.Of<IEventBus>(),
             Mock.Of<IVectorMemoryRepository>(),
             userContextMock.Object,
             NullLogger<PurgeUserMemoriesCommandHandler>.Instance);

@@ -1,58 +1,114 @@
-# Implementation Backlog
+# Production and Enterprise Readiness Sprint Plan
 
-## Critical
+## Outcome
 
-| Item | Priority | Business Value | Technical Value | Complexity | Estimated Hours | Dependencies |
-| --- | --- | --- | --- | --- | --- | --- |
-| Add runnable host project with DI/config/health checks | Critical | Makes the solution deployable and testable | Establishes executable runtime shell | High | 20 | None |
-| Replace `InMemoryEventBus` with MassTransit + RabbitMQ | Critical | Enables reliable processing and scale | Creates durable delivery and consumer model | High | 32 | Host project |
-| Implement transactional outbox | Critical | Protects audit trail and read-model correctness | Fixes dual-write failure mode | High | 28 | Durable broker choice |
-| Implement missing handlers for update/compress/consolidate/index | Critical | Aligns delivered features with business surface | Completes CQRS write side | Medium | 24 | Aggregate behavior decisions |
-| Fix read-model update mismatch and duplicate processed marking | Critical | Prevents stale or inconsistent reads | Correctness hardening | Low | 4 | None |
-| Add authentication, authorization, and ownership enforcement | Critical | Prevents data leakage and unauthorized changes | Adds security baseline | High | 28 | Host project |
+Deliver a production release candidate whose security, reliability, recovery, performance, and operating procedures have been demonstrated with repeatable evidence in a production-like environment. The repository already has an API host, durable-store and broker integrations, Kubernetes manifests, tests, and observability foundations; this plan closes the remaining gaps rather than rebuilding those capabilities.
 
-## High
+“100% production ready” cannot be guaranteed as an absolute. Readiness is relative to an agreed workload, threat model, deployment environment, compliance scope, and service-level objectives. This plan treats readiness as **all release gates below passing with evidence and no accepted critical/high-risk exceptions**. External audit, legal/compliance approval, and customer-specific sign-off remain independent prerequisites where applicable.
 
-| Item | Priority | Business Value | Technical Value | Complexity | Estimated Hours | Dependencies |
-| --- | --- | --- | --- | --- | --- | --- |
-| Implement snapshot repository and tail replay | High | Improves recovery and large-stream performance | Reduces replay cost | Medium | 16 | Host or storage choice |
-| Add Serilog + OpenTelemetry + health endpoints | High | Improves operations and supportability | Provides logs, traces, and metrics | Medium | 20 | Host project |
-| Create unit and integration test projects | High | Reduces regression risk | Enables CI quality gates | Medium | 24 | Host not required |
-| Add resilience policies for workers and external AI calls | High | Reduces operational failures | Improves retry/backoff behavior | Medium | 10 | Compression/AI implementation |
-| Define and implement secrets management | High | Protects credentials and keys | Enables secure deployment | Medium | 8 | Host/environment choice |
+## Planning assumptions
 
-## Medium
+- Six two-week sprints; approximately 12 weeks, subject to discovery and test-environment availability.
+- Suggested team: 3 backend engineers, 1 QA/automation engineer, 1 SRE/platform engineer, with security and product/compliance support part time.
+- Sprint estimates are sequencing guidance, not a delivery commitment. Re-estimate after Sprint 1 baseline results.
+- The target deployment, tenancy model, workload, RPO/RTO, SLOs, and compliance regime must be agreed before performance and release acceptance can be finalized.
 
-| Item | Priority | Business Value | Technical Value | Complexity | Estimated Hours | Dependencies |
-| --- | --- | --- | --- | --- | --- | --- |
-| Add event schema versioning and upcasters | Medium | Protects long-term data value | Supports safe event evolution | Medium | 20 | Event contract review |
-| Introduce richer value objects for tags/ownership/tenancy | Medium | Clarifies rules and future expansion | Improves domain integrity | Medium | 12 | Command/aggregate refactor |
-| Add read-model rebuild and reconciliation jobs | Medium | Improves operability and recovery | Hardens eventual consistency story | Medium | 12 | Durable messaging/outbox |
-| Define tenant model and partitioning strategy | Medium | Enables enterprise SaaS growth | Improves isolation and scalability | Medium | 16 | Security model |
+## Sprint 1 — Production baseline and shared state
 
-## Low
+**Goal:** Make the API safe to run across multiple replicas and establish objective acceptance targets.
 
-| Item | Priority | Business Value | Technical Value | Complexity | Estimated Hours | Dependencies |
-| --- | --- | --- | --- | --- | --- | --- |
-| Implement `IEmbeddingService` | Low | Unlocks AI enrichment | Enables vector indexing pipeline | Medium | 16 | Provider choice |
-| Implement `IVectorMemoryRepository` | Low | Unlocks semantic retrieval | Enables ANN/vector search | Medium | 20 | Vector store choice |
-| Add ranking/clustering/RAG orchestration | Low | Expands future AI features | Extends retrieval architecture | High | 24 | Embeddings + vector repo |
+- Confirm production topology, tenants/data boundaries, expected peak and sustained traffic, event/data growth, external AI-provider dependencies, SLOs, RPO/RTO, and applicable compliance requirements.
+- Validate production startup configuration and secret-provider integration; ensure development defaults and process-local state cannot silently serve production traffic.
+- Configure shared Redis for conversation buffering and determine the required shared implementation for SAML assertion replay protection. Fail startup or readiness when a required production dependency is absent; retain in-memory implementations for explicit development/test use only.
+- Make user/tenant rate-limit behavior consistent across API replicas, or enforce it at a shared gateway. Document quota semantics.
+- Add multi-instance integration tests for session continuity, replay protection, tenant isolation, and rate-limit behavior.
+- Reconcile architecture/readiness documents with the implementation; remove claims that the API host, tests, broker, or observability do not exist.
 
-## Total Estimated Work
+**Acceptance:** Production-mode tests prove session state and replay protection are shared across two API instances; missing required shared-state configuration fails clearly; tenant boundary tests pass; product/SRE/security approve the workload, SLO, RPO/RTO, and compliance assumptions.
 
-- Estimated hours for backlog above: **314**
-- Estimated days at 6 productive engineering hours/day: **52**
-- Estimated sprints for 2 engineers at 2-week cadence: **4 to 5**
+## Sprint 2 — Worker isolation and message/outbox correctness
 
-## Sequencing Recommendation
+**Goal:** Scale API and asynchronous work independently and demonstrate reliable event delivery under replica concurrency and failure.
 
-Recommended order:
+- Separate API and worker runtime roles/deployments so scaling API replicas does not multiply consolidation, snapshot, retention, reconciliation, or outbox polling unintentionally.
+- Register only the selected event-store/outbox dispatcher for each deployment configuration.
+- Implement atomic claim/lease or equivalent concurrency control for outbox dispatch across worker replicas; define abandoned-claim recovery, retry/backoff, poison-message handling, and operator-visible DLQ replay.
+- Verify consumer idempotency, ordering requirements, partition assignment, and duplicate delivery behavior. Confirm outbox cleanup cannot remove undispatched or required audit data.
+- Add queue depth, oldest-message age, retry, DLQ, and outbox backlog metrics and alerts. Scale workers using backlog/age signals where supported.
+- Exercise broker outage, worker termination, redelivery, and restart/recovery scenarios in integration tests.
 
-1. host
-2. broker
-3. outbox
-4. missing handlers + correctness fixes
-5. security
-6. tests + observability
-7. snapshot/event evolution
-8. AI/vector expansion
+**Acceptance:** Concurrent workers do not silently lose events; duplicate deliveries do not corrupt projections; a killed worker’s claimed work is recovered within the agreed recovery window; backlog alerts and replay procedures are exercised; API and worker deployments can be scaled independently.
+
+## Sprint 3 — Data durability, replay, and restore
+
+**Goal:** Prove that persisted data can be recovered, projections rebuilt, and long streams handled within agreed limits.
+
+- Review database constraints/indexes, transaction boundaries, schema migrations, retention/deletion semantics, and tenant-scoped queries for PostgreSQL and the selected event store.
+- Implement and test snapshot-plus-tail replay; use the existing tail-replay capability where appropriate and avoid loading full histories when a valid snapshot is available.
+- Define event contract versioning/upcasting policy and compatibility tests before changing persisted event formats.
+- Document and automate backups for every durable component in use, including event/read stores, vector data, broker durability/configuration, and required encryption/key material metadata.
+- Run restore and disaster-recovery drills; verify data integrity, projection rebuild/reconciliation, encryption-key access, and measured RPO/RTO.
+- Establish migration, rollback, and read-model rebuild procedures; do not rely on manual, undocumented production database edits.
+
+**Acceptance:** Automated tests cover legacy event replay and snapshot tail replay; a clean-environment restore drill meets the approved RPO/RTO; read-model rebuild/reconciliation produces verified counts and sample results; migration rollback/recovery is documented and rehearsed.
+
+## Sprint 4 — Load, latency, and capacity validation
+
+**Goal:** Demonstrate performance against agreed real workload targets and remove measured bottlenecks.
+
+- Create repeatable load profiles for reads, writes, retrieval/vector search, AI-provider calls, tenant skew, and background processing; use representative but synthetic data.
+- Record baseline throughput, p50/p95/p99 latency, errors, resource use, database connections/lock waits, queue lag, vector-search latency, and AI-provider throttling/cost.
+- Load test at expected peak and agreed headroom; test burst behavior and sustained operation long enough to expose saturation, leaks, and backlog growth.
+- Tune database indexes/pooling, consumer batch/concurrency, provider timeouts/retries, request limits, and vector index/configuration only where measurements justify changes.
+- Configure API autoscaling using relevant request/resource signals and worker scaling using queue backlog/age; verify scale-up/down and graceful behavior during node/pod disruption.
+- Add caching only for measured hot paths, with tenant-aware keys, bounded TTL/invalidation, and no caching of sensitive user data without an approved policy.
+
+**Acceptance:** Versioned test results meet the approved SLO and peak/headroom targets with no unbounded queue growth, uncontrolled provider retries, cross-tenant results, or data loss. Capacity assumptions and scaling thresholds are documented and reproducible.
+
+## Sprint 5 — Security, privacy, and enterprise controls
+
+**Goal:** Close security and governance requirements and obtain independent validation appropriate to the release scope.
+
+- Threat-model API, identity/OAuth, tenant boundaries, AI integrations, vector retrieval, secrets/key lifecycle, logs/traces, and administrative/DLQ operations.
+- Verify production secrets and encryption key storage/rotation through the chosen secret manager/HSM; test rotation, revocation, and recovery. Remove or rotate any credentials that may have been used outside placeholders.
+- Validate authentication/authorization, resource ownership, tenant isolation, input validation, SSRF/prompt-injection controls, rate limits, audit trails, data deletion/legal hold, and sensitive-data handling with automated tests.
+- Review dependency/container/image vulnerabilities, SBOM/provenance, CI permissions, artifact signing, least-privilege service identities, network policy/egress, TLS, and production manifest security.
+- Obtain an independent penetration test or required external assessment; track findings to closure and retain formal evidence. Obtain privacy/legal/compliance review for the actual deployment and data residency commitments.
+- Verify security-relevant telemetry avoids logging secrets or unnecessary user content and that audit/log retention meets approved policy.
+
+**Acceptance:** No unresolved critical/high findings in the agreed security scope; required independent assessment and compliance/privacy approvals are recorded; key rotation and tenant-isolation tests pass; SBOM and deployment security evidence are retained.
+
+## Sprint 6 — Operations, release rehearsal, and go-live gate
+
+**Goal:** Prove the service can be deployed, monitored, supported, and rolled back by its operating team.
+
+- Finalize dashboards and actionable alerts for API SLOs, dependency health, database saturation, broker lag/DLQ, outbox age, AI provider failure/throttling, and resource exhaustion.
+- Separate liveness from readiness; readiness must reflect required dependencies and prevent unhealthy replicas receiving traffic. Verify probes against the actual container ports and deployment manifests.
+- Complete runbooks for incident response, dependency outage/degradation, stuck queue/DLQ, key rotation, tenant data request/deletion, restore, rollback, and capacity exhaustion; assign owners and escalation paths.
+- Rehearse a production-like blue/green or canary deployment, database migration, rollback, pod/node disruption, broker outage, and restore scenario.
+- Review support ownership, on-call coverage, maintenance windows, change approval, audit evidence retention, customer communications, and launch/rollback decision authority.
+- Run the full release pipeline from a clean commit and archive build, test, load, recovery, security, and deployment results.
+
+**Acceptance:** Release rehearsal and rollback succeed within approved limits; operational owners acknowledge runbooks and alerts; all release gates below have named evidence owners and passing evidence; accountable product, engineering, SRE, security, and compliance stakeholders sign the go/no-go decision.
+
+## Release gates
+
+A production release is **NO-GO** until all applicable gates pass:
+
+1. **Correctness:** CI build and required tests pass; event ordering/idempotency, authorization, tenant isolation, deletion, and data integrity are covered.
+2. **Reliability:** Multi-replica state, outbox recovery, broker redelivery, dependency degradation, and restart/failover tests pass.
+3. **Durability:** Backup/restore, read-model rebuild, encryption-key recovery, and agreed RPO/RTO are demonstrated.
+4. **Performance:** Repeatable workload test meets stakeholder-approved SLO, peak, and headroom targets; no unbounded backlogs or saturation.
+5. **Security/privacy:** No unresolved critical/high issues in the agreed scope; independent assessment and required privacy/compliance approvals are complete.
+6. **Operations:** Dashboards, alerts, on-call ownership, runbooks, deployment/rollback rehearsal, and incident escalation are in place.
+7. **Governance:** Data residency, retention, AI-provider usage, audit logging, support access, and customer-specific controls are approved for the actual environment.
+
+Any exception must have a named risk owner, written business acceptance, mitigation, and expiry date. An exception cannot waive a legal/regulatory requirement.
+
+## Deferred unless evidence requires them
+
+- Microservices extraction, database sharding, multi-region active-active, and broad CDN/browser caching.
+- Premature capacity tuning or fixed infrastructure sizing without benchmark evidence.
+- New AI/RAG features unrelated to reliability, security, privacy, or contracted product scope.
+
+Revisit these only when measurements, availability requirements, or customer commitments justify their operational cost.

@@ -69,6 +69,19 @@ public class ConversationBufferTests
     }
 
     [Fact]
+    public async Task GetRecentTurnsAsync_LimitedWindow_ReturnsNewestTurnsInConversationOrder()
+    {
+        await _buffer.AppendTurnAsync("user1", "desktop", "user", "First");
+        await _buffer.AppendTurnAsync("user1", "desktop", "assistant", "Second");
+        await _buffer.AppendTurnAsync("user1", "desktop", "user", "Third");
+
+        var turns = await _buffer.GetRecentTurnsAsync("user1", "desktop", 2);
+
+        turns.Select(turn => turn.Content).Should().Equal("Second", "Third");
+        (await _buffer.GetTurnCountAsync("user1", "desktop")).Should().Be(3);
+    }
+
+    [Fact]
     public async Task FlushAndClearAsync_ReturnsTurns_AndClearsBuffer()
     {
         var userId = "user2";
