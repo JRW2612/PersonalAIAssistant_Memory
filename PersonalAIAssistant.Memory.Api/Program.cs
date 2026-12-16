@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -180,7 +181,7 @@ builder.Services.AddRateLimiter(options =>
         var user = context.HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? context.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
         auditLogger?.LogRateLimitExceeded(user, context.HttpContext.Request.Path);
 
-        await context.HttpContext.Response.WriteAsJsonAsync(new
+        await JsonSerializer.SerializeAsync(context.HttpContext.Response.Body, new
         {
             status = 429,
             title = "Rate Limit Exceeded",

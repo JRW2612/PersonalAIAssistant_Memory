@@ -1,0 +1,14 @@
+  PersonalAIAssistant.Memory.Events -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Events\bin\Release\net8.0\PersonalAIAssistant.Memory.Events.dll
+  PersonalAIAssistant.Memory.Core -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Core\bin\Release\net8.0\PersonalAIAssistant.Memory.Core.dll
+  PersonalAIAssistant.Memory.Infrastructure -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Infrastructure\bin\Release\net8.0\PersonalAIAssistant.Memory.Infrastructure.dll
+  PersonalAIAssistant.Memory.Business -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Business\bin\Release\net8.0\PersonalAIAssistant.Memory.Business.dll
+  PersonalAIAssistant.AiGateway -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\bin\Release\net8.0\PersonalAIAssistant.AiGateway.dll
+  PersonalAIAssistant.Memory.Api -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Api\bin\Release\net8.0\PersonalAIAssistant.Memory.Api.dll
+  PersonalAIAssistant.Memory.Tests -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Tests\bin\Release\net8.0\PersonalAIAssistant.Memory.Tests.dll
+  PersonalAIAssistant.Memory.Demo -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Demo\bin\Release\net8.0\PersonalAIAssistant.Memory.Demo.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:01:26.08

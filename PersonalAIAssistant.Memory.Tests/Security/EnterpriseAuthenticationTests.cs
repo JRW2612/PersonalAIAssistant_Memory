@@ -621,14 +621,15 @@ namespace PersonalAIAssistant.Memory.Tests.Security
             DateTime? expires = null,
             string? kid = null)
         {
-            var effectiveExpires = expires ?? DateTime.UtcNow.AddHours(1);
+            var now = DateTime.UtcNow;
+            var effectiveExpires = expires ?? now.AddHours(1);
             var key = new RsaSecurityKey(rsa) { KeyId = kid };
             var credentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256);
             var token = new JwtSecurityToken(
                 issuer: issuer,
                 audience: audience,
                 claims: claims,
-                notBefore: effectiveExpires.AddMinutes(-10),
+                notBefore: now.AddMinutes(-10),
                 expires: effectiveExpires,
                 signingCredentials: credentials);
 

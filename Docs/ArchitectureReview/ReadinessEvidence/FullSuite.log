@@ -1,0 +1,6 @@
+Test run for D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Tests\bin\Release\net8.0\PersonalAIAssistant.Memory.Tests.dll (.NETCoreApp,Version=v8.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\MyProjects\PersonalAIAssistant_Memory\Docs\ArchitectureReview\ReadinessEvidence\TestResults\FullSuite.trx
+
+Passed!  - Failed:     0, Passed:   376, Skipped:     0, Total:   376, Duration: 1 m 37 s - PersonalAIAssistant.Memory.Tests.dll (net8.0)
+VSTEST_ARTIFACTS_DIRECTORY environment variable was not found, falling back to a user-private temporary directory. This is most likely caused by an outdated Microsoft.NET.Test.Sdk package reference in the test project.

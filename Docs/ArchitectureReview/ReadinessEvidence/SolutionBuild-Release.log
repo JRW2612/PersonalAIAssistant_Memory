@@ -1,0 +1,19 @@
+  PersonalAIAssistant.Memory.Events -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Events\bin\Release\net8.0\PersonalAIAssistant.Memory.Events.dll
+  Unable to use package assets cache due to I/O error. This can occur when the same project is built more than once in parallel. Performance may be degraded, but the build result will not be impacted.
+  PersonalAIAssistant.Memory.Core -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Core\bin\Release\net8.0\PersonalAIAssistant.Memory.Core.dll
+C:\Program Files\dotnet\sdk\11.0.101\Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3101: Could not write state file "obj\Release\net8.0\PersonalAIAssistant.AiGateway.csproj.AssemblyReference.cache". Access to the path 'D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\obj\Release\net8.0\PersonalAIAssistant.AiGateway.csproj.AssemblyReference.cache' is denied. [D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\PersonalAIAssistant.AiGateway.csproj]
+  PersonalAIAssistant.Memory.Infrastructure -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Infrastructure\bin\Release\net8.0\PersonalAIAssistant.Memory.Infrastructure.dll
+C:\Program Files\dotnet\sdk\11.0.101\Sdks\Microsoft.NET.Sdk.StaticWebAssets\targets\Microsoft.NET.Sdk.StaticWebAssets.targets(784,5): error : Access to the path 'D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\obj\Release\net8.0\rpswa.dswa.cache.json' is denied. [D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\PersonalAIAssistant.AiGateway.csproj]
+  PersonalAIAssistant.Memory.Business -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Business\bin\Release\net8.0\PersonalAIAssistant.Memory.Business.dll
+  PersonalAIAssistant.Memory.Api -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Api\bin\Release\net8.0\PersonalAIAssistant.Memory.Api.dll
+  PersonalAIAssistant.Memory.Tests -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Tests\bin\Release\net8.0\PersonalAIAssistant.Memory.Tests.dll
+  PersonalAIAssistant.Memory.Demo -> D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.Memory.Demo\bin\Release\net8.0\PersonalAIAssistant.Memory.Demo.dll
+
+Build FAILED.
+
+C:\Program Files\dotnet\sdk\11.0.101\Microsoft.Common.CurrentVersion.targets(2468,5): warning MSB3101: Could not write state file "obj\Release\net8.0\PersonalAIAssistant.AiGateway.csproj.AssemblyReference.cache". Access to the path 'D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\obj\Release\net8.0\PersonalAIAssistant.AiGateway.csproj.AssemblyReference.cache' is denied. [D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\PersonalAIAssistant.AiGateway.csproj]
+C:\Program Files\dotnet\sdk\11.0.101\Sdks\Microsoft.NET.Sdk.StaticWebAssets\targets\Microsoft.NET.Sdk.StaticWebAssets.targets(784,5): error : Access to the path 'D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\obj\Release\net8.0\rpswa.dswa.cache.json' is denied. [D:\MyProjects\PersonalAIAssistant_Memory\PersonalAIAssistant.AiGateway\PersonalAIAssistant.AiGateway.csproj]
+    1 Warning(s)
+    1 Error(s)
+
+Time Elapsed 00:00:53.79
