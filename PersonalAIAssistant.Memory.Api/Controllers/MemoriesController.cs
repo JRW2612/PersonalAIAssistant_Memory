@@ -219,7 +219,7 @@ public class MemoriesController : ControllerBase
     /// </summary>
     [HttpGet("{id:guid}")]
     [EnableRateLimiting("MemoryReadPolicy")]
-    [ProducesResponseType(typeof(MemoryReadModel), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(MemoryResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetMemoryById(Guid id, CancellationToken ct)
     {
@@ -229,7 +229,15 @@ public class MemoriesController : ControllerBase
 
         if (match == null) return NotFound($"Memory with ID '{id}' was not found.");
 
-        return Ok(match);
+        var response = new MemoryResponseDto(
+            match.MemoryId,
+            match.Summary,
+            match.TokenCount,
+            match.Importance.ToString(),
+            match.CreatedAt,
+            match.Archived);
+
+        return Ok(response);
     }
 
     /// <summary>

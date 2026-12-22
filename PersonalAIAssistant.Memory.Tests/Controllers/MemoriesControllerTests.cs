@@ -11,6 +11,7 @@ using PersonalAIAssistant.Memory.Core.Domains.Enums;
 using PersonalAIAssistant.Memory.Core.Models;
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Xunit;
@@ -119,7 +120,7 @@ namespace PersonalAIAssistant.Memory.Tests.Controllers
         }
 
         [Fact]
-        public async Task GetMemoryById_WhenFound_ReturnsOk_WithMemoryReadModel()
+        public async Task GetMemoryById_WhenFound_ReturnsStableDtoWithoutOwnershipOrProjectionFields()
         {
             // Arrange
             var memoryId = Guid.NewGuid();
@@ -127,9 +128,13 @@ namespace PersonalAIAssistant.Memory.Tests.Controllers
             {
                 MemoryId = memoryId,
                 UserId = "test-user-123",
+                TenantId = "tenant-internal",
                 Summary = "Found memory",
+                TokenCount = 3,
                 Importance = MemoryImportance.High,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = DateTime.UtcNow,
+                Archived = false,
+                Version = 12
             };
 
             _mediatorMock
@@ -141,7 +146,19 @@ namespace PersonalAIAssistant.Memory.Tests.Controllers
 
             // Assert
             var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
-            okResult.Value.Should().Be(memoryModel);
+            var response = okResult.Value.Should().BeOfType<MemoryResponseDto>().Subject;
+            response.MemoryId.Should().Be(memoryId);
+            response.Summary.Should().Be("Found memory");
+            response.TokenCount.Should().Be(3);
+            response.Importance.Should().Be("High");
+            response.Archived.Should().BeFalse();
+
+            using var json = JsonDocument.Parse(JsonSerializer.Serialize(response, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+            var propertyNames = json.RootElement.EnumerateObject().Select(property => property.Name).ToArray();
+            propertyNames.Should().BeEquivalentTo("memoryId", "summary", "tokenCount", "importance", "createdAt", "archived");
+            propertyNames.Should().NotContain("userId");
+            propertyNames.Should().NotContain("tenantId");
+            propertyNames.Should().NotContain("version");
         }
 
         [Fact]
