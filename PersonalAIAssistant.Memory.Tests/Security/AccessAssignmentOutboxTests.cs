@@ -6,6 +6,7 @@ using Moq;
 using PersonalAIAssistant.Memory.Core.Entities;
 using PersonalAIAssistant.Memory.Core.Interfaces.Security;
 using PersonalAIAssistant.Memory.Infrastructure.Context;
+using PersonalAIAssistant.Memory.Infrastructure.EF;
 using PersonalAIAssistant.Memory.Infrastructure.Security;
 using Xunit;
 
@@ -13,6 +14,7 @@ namespace PersonalAIAssistant.Memory.Tests.Security;
 
 public class AccessAssignmentOutboxTests
 {
+    private readonly string _dbName = Guid.NewGuid().ToString();
     private readonly ServiceProvider _serviceProvider;
     private readonly ReadModelDbContext _db;
     private readonly IAccessAssignmentRepository _repository;
@@ -20,16 +22,77 @@ public class AccessAssignmentOutboxTests
     public AccessAssignmentOutboxTests()
     {
         var services = new ServiceCollection();
-        var dbName = Guid.NewGuid().ToString();
         services.AddDbContext<ReadModelDbContext>(options =>
-            options.UseInMemoryDatabase(dbName)
+            options.UseInMemoryDatabase(_dbName)
+                   .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)));
+        services.AddDbContext<EventStoreDbContext>(options =>
+            options.UseInMemoryDatabase(_dbName)
                    .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.InMemoryEventId.TransactionIgnoredWarning)));
 
         services.AddScoped<IAccessAssignmentRepository, SqlAccessAssignmentRepository>();
+        services.AddScoped<AccessAssignmentConsumer>();
         _serviceProvider = services.BuildServiceProvider();
 
         _db = _serviceProvider.GetRequiredService<ReadModelDbContext>();
         _repository = _serviceProvider.GetRequiredService<IAccessAssignmentRepository>();
+    }
+
+    [Fact]
+    public async Task Dispatcher_ProcessesAccessAssignmentOutbox_AndMarksItDispatched()
+    {
+        var assignmentId = Guid.NewGuid();
+        var assignment = new AccessAssignmentEntity
+        {
+            Id = assignmentId,
+            UserId = "user-integration",
+            TargetResourceId = "resource-integration",
+            PermissionLevel = "Read",
+            Status = AssignmentStatus.Pending,
+            IdempotencyKey = "grant:integration"
+        };
+        await _repository.CreateAssignmentWithOutboxAsync(
+            assignment,
+            "AccessAssignmentCreatedEvent",
+            JsonSerializer.Serialize(new AccessAssignmentPayload(
+                assignmentId,
+                assignment.UserId,
+                assignment.TargetResourceId,
+                assignment.PermissionLevel,
+                assignment.IdempotencyKey)));
+
+        var externalClient = new Mock<IExternalAccessClient>();
+        externalClient.Setup(x => x.GrantAccessAsync(
+                assignment.UserId,
+                assignment.TargetResourceId,
+                assignment.PermissionLevel,
+                assignment.IdempotencyKey,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ExternalGrantResult("external-grant-1", true));
+
+        var consumer = new AccessAssignmentConsumer(
+            _serviceProvider.GetRequiredService<IServiceScopeFactory>(),
+            externalClient.Object,
+            NullLogger<AccessAssignmentConsumer>.Instance);
+        var dispatchServices = new ServiceCollection();
+        dispatchServices.AddDbContext<EventStoreDbContext>(options => options.UseInMemoryDatabase(_dbName));
+        dispatchServices.AddScoped<AccessAssignmentConsumer>(_ => consumer);
+        using var dispatchProvider = dispatchServices.BuildServiceProvider();
+        var dispatcher = new EfOutboxDispatcherService(
+            dispatchProvider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<EfOutboxDispatcherService>.Instance);
+
+        await dispatcher.DispatchPendingBatchAsync();
+
+        var saved = await _db.AccessAssignments.SingleAsync(x => x.Id == assignmentId);
+        Assert.Equal(AssignmentStatus.Active, saved.Status);
+        Assert.Equal("external-grant-1", saved.ExternalReferenceId);
+        Assert.NotNull(await _db.OutboxMessages.SingleAsync(x => x.MessageId == assignmentId && x.DispatchedAt != null));
+        externalClient.Verify(x => x.GrantAccessAsync(
+            assignment.UserId,
+            assignment.TargetResourceId,
+            assignment.PermissionLevel,
+            assignment.IdempotencyKey,
+            It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
