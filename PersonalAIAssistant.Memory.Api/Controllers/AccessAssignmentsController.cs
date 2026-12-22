@@ -14,6 +14,8 @@ public record CreateAssignmentRequest(string UserId, string TargetResourceId, st
 [Authorize]
 public class AccessAssignmentsController : ControllerBase
 {
+    private const string AssignmentPermissionClaim = "permission";
+    private const string AssignAccessPermission = "access:assign";
     private readonly IAccessAssignmentRepository _repository;
     private readonly IUserContext _userContext;
     private readonly ILogger<AccessAssignmentsController> _logger;
@@ -41,27 +43,34 @@ public class AccessAssignmentsController : ControllerBase
         [FromBody] CreateAssignmentRequest request, 
         CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(request.UserId) || string.IsNullOrWhiteSpace(request.TargetResourceId))
+        if (string.IsNullOrWhiteSpace(request.UserId) ||
+            string.IsNullOrWhiteSpace(request.TargetResourceId) ||
+            string.IsNullOrWhiteSpace(request.PermissionLevel))
         {
-            return BadRequest("UserId and TargetResourceId are required.");
+            return BadRequest("UserId, TargetResourceId, and PermissionLevel are required.");
         }
 
-        // BOLA / IDOR defense: Prevent unprivileged users from granting permissions on behalf of or targeting arbitrary user IDs
-        var isAdmin = _userContext.IsAdmin || _userContext.Roles.Contains("SecurityAdmin", StringComparer.OrdinalIgnoreCase);
-        if (!isAdmin && !string.Equals(request.UserId, _userContext.UserId, StringComparison.OrdinalIgnoreCase))
+        // A caller cannot grant access to themselves just by naming themselves in the
+        // request. The actor must have a server-issued permission in an authenticated token.
+        if (!CanAssignAccess())
         {
             return Forbid();
         }
 
+        var callerTenantId = GetTrustedTenantId();
+        if (string.IsNullOrWhiteSpace(callerTenantId))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "A validated tenant context is required." });
+        }
+
         var assignmentId = Guid.NewGuid();
         var idempotencyKey = $"grant:{request.UserId}:{request.TargetResourceId}:{request.PermissionLevel}:{DateTime.UtcNow:yyyyMMdd}";
-        var tenantId = !string.IsNullOrWhiteSpace(_userContext.TenantId) ? _userContext.TenantId : "default";
 
         var assignment = new AccessAssignmentEntity
         {
             Id = assignmentId,
             UserId = request.UserId,
-            TenantId = tenantId,
+            TenantId = callerTenantId,
             TargetResourceId = request.TargetResourceId,
             PermissionLevel = request.PermissionLevel,
             Status = AssignmentStatus.Pending,
@@ -110,8 +119,11 @@ public class AccessAssignmentsController : ControllerBase
         if (item is null) return NotFound();
 
         // BOLA / IDOR defense
-        var isAdmin = _userContext.IsAdmin || _userContext.Roles.Contains("SecurityAdmin", StringComparer.OrdinalIgnoreCase);
-        if (!isAdmin && !string.Equals(item.UserId, _userContext.UserId, StringComparison.OrdinalIgnoreCase))
+        var callerTenantId = GetTrustedTenantId();
+        var sameTenant = !string.IsNullOrWhiteSpace(callerTenantId) &&
+                         string.Equals(item.TenantId, callerTenantId, StringComparison.OrdinalIgnoreCase);
+        var isOwner = sameTenant && string.Equals(item.UserId, _userContext.UserId, StringComparison.OrdinalIgnoreCase);
+        if (!sameTenant || (!isOwner && !CanAssignAccess()))
         {
             return Forbid();
         }
@@ -129,4 +141,15 @@ public class AccessAssignmentsController : ControllerBase
 
         return Ok(dto);
     }
+
+    private bool CanAssignAccess() =>
+        _userContext.IsAuthenticated &&
+        User.Identity?.IsAuthenticated == true &&
+        (User.IsInRole("Admin") || User.IsInRole("SecurityAdmin")) &&
+        User.HasClaim(AssignmentPermissionClaim, AssignAccessPermission);
+
+    private string? GetTrustedTenantId() =>
+        User.FindFirst("tid")?.Value ??
+        User.FindFirst("tenant_id")?.Value ??
+        User.FindFirst("tenantid")?.Value;
 }

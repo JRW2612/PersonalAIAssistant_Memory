@@ -12,13 +12,15 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IConfiguration _configuration;
+    private readonly IWebHostEnvironment _environment;
 
-    public AuthController(IConfiguration configuration)
+    public AuthController(IConfiguration configuration, IWebHostEnvironment environment)
     {
         _configuration = configuration;
+        _environment = environment;
     }
 
-    public record LoginRequest(string UserId, string? TenantId = "default", string? GeminiApiKey = null, string? Role = "User");
+    public record LoginRequest(string UserId, string? TenantId = "default", string? GeminiApiKey = null);
     public record LoginResponse(string Token, string UserId, string TenantId, DateTime ExpiresAtUtc);
 
     /// <summary>
@@ -28,8 +30,14 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
     public IActionResult Login([FromBody] LoginRequest request)
     {
+        // This endpoint only simulates a user session for local development. It must
+        // never mint credentials in deployed environments or accept caller-selected roles.
+        if (!_environment.IsDevelopment())
+            return NotFound();
+
         if (string.IsNullOrWhiteSpace(request.UserId))
             return BadRequest("UserId is required.");
 
@@ -46,7 +54,7 @@ public class AuthController : ControllerBase
             new(JwtRegisteredClaimNames.Sub, request.UserId),
             new(JwtRegisteredClaimNames.Name, request.UserId),
             new("tenant_id", request.TenantId ?? "default"),
-            new(ClaimTypes.Role, request.Role ?? "User")
+            new(ClaimTypes.Role, "User")
         };
 
         if (!string.IsNullOrWhiteSpace(request.GeminiApiKey))

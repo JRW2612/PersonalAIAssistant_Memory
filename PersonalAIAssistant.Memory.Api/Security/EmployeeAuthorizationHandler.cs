@@ -29,6 +29,14 @@ public class EmployeeAuthorizationHandler : AuthorizationHandler<OperationAuthor
         OperationAuthorizationRequirement requirement,
         EmployeeRecord resource)
     {
+        // Authorization claims are meaningful only after the authentication middleware
+        // has validated their issuer and signature. Directly constructed principals and
+        // anonymous identities must never gain access from role or permission claims.
+        if (context.User.Identity?.IsAuthenticated != true)
+        {
+            return Task.CompletedTask;
+        }
+
         var callerUserId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                         ?? context.User.FindFirstValue("sub")
                         ?? context.User.Identity?.Name;
@@ -41,17 +49,18 @@ public class EmployeeAuthorizationHandler : AuthorizationHandler<OperationAuthor
         // 1. Trusted Tenant Isolation Check
         var callerTenantId = context.User.FindFirstValue("tid")
                           ?? context.User.FindFirstValue("tenant_id")
-                          ?? context.User.FindFirstValue("tenantid")
-                          ?? "default";
+                          ?? context.User.FindFirstValue("tenantid");
 
-        if (!string.IsNullOrEmpty(resource.TenantId) &&
-            !string.Equals(callerTenantId, "system", StringComparison.OrdinalIgnoreCase) &&
+        // Missing tenant context is a denial. Never infer a tenant from a default value
+        // or let a role claim bypass the resource's tenant boundary.
+        if (string.IsNullOrWhiteSpace(callerTenantId) ||
+            string.IsNullOrWhiteSpace(resource.TenantId) ||
             !string.Equals(resource.TenantId, callerTenantId, StringComparison.OrdinalIgnoreCase))
         {
             // Security Audit Trail: Cross-tenant access attempt strictly logged and blocked
             _auditLogger?.LogCrossTenantAttempt(
                 callerUserId,
-                callerTenantId,
+                callerTenantId ?? "unknown",
                 resource.Id.ToString(),
                 resource.TenantId,
                 $"Employee:{requirement.Name}");

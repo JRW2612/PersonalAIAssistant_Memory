@@ -37,10 +37,22 @@ public class EmployeesController : ControllerBase
     {
         var callerTenantId = User.FindFirstValue("tid")
                           ?? User.FindFirstValue("tenant_id")
-                          ?? User.FindFirstValue("tenantid")
-                          ?? "default";
+                          ?? User.FindFirstValue("tenantid");
 
-        var isHrOrAdmin = User.IsInRole("Admin") || User.IsInRole("HR") || User.IsInRole("Payroll");
+        if (string.IsNullOrWhiteSpace(callerTenantId))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "A validated tenant context is required." });
+        }
+
+        var hasReadAllPermission = User.HasClaim(AppPermissions.ClaimType, AppPermissions.ReadAllEmployees) ||
+                                   User.HasClaim(AppPermissions.ClaimType, AppPermissions.ManageEmployees);
+        var hasEmployeeReadRole = User.IsInRole("Admin") || User.IsInRole("HR") || User.IsInRole("Payroll");
+        if (!hasEmployeeReadRole || !hasReadAllPermission)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { error = "An authorized employee role and employees:read:all permission are required." });
+        }
+
+        var isHrOrAdmin = HasSensitiveEmployeeReadAccess(hasReadAllPermission);
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
 
         var records = await _repository.GetByTenantAsync(callerTenantId, ct);
@@ -70,7 +82,9 @@ public class EmployeesController : ControllerBase
             return Forbid();
         }
 
-        var isHrOrAdmin = User.IsInRole("Admin") || User.IsInRole("HR") || User.IsInRole("Payroll");
+        var hasSensitiveReadPermission = User.HasClaim(AppPermissions.ClaimType, AppPermissions.ReadAllEmployees) ||
+                                         User.HasClaim(AppPermissions.ClaimType, AppPermissions.ManageEmployees);
+        var isHrOrAdmin = HasSensitiveEmployeeReadAccess(hasSensitiveReadPermission);
         var currentUserId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
 
         return Ok(ToDto(record, isHrOrAdmin, currentUserId));
@@ -135,6 +149,10 @@ public class EmployeesController : ControllerBase
         await _repository.DeleteAsync(id, ct);
         return NoContent();
     }
+
+    private bool HasSensitiveEmployeeReadAccess(bool hasExplicitPermission) =>
+        hasExplicitPermission &&
+        (User.IsInRole("Admin") || User.IsInRole("HR") || User.IsInRole("Payroll"));
 
     private static EmployeeResponseDto ToDto(EmployeeRecord record, bool isHrOrAdmin, string? currentUserId)
     {
