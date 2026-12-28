@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Asp.Versioning;
+using Asp.Versioning.ApiExplorer;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -37,6 +39,17 @@ builder.Services.AddControllers(mvcOptions =>
     // Tool/API payloads are allow-list contracts: do not silently ignore unknown parameters.
     options.JsonSerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = true;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+}).AddMvc().AddApiExplorer(options =>
+{
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("meeting-platforms", client => client.Timeout = TimeSpan.FromMinutes(2));
 builder.Services.AddScoped<PersonalAIAssistant.Memory.Api.Services.MeetingTranscriptProviderClient>();
@@ -50,6 +63,7 @@ builder.Services.AddSwaggerGen(c =>
         Version = "v1",
         Description = "Enterprise CQRS & Event Sourced Memory Core with Vector Similarity Retrieval, Transparent Encryption, and Multi-Tenancy."
     });
+    c.DocInclusionPredicate((documentName, description) => description.GroupName == documentName);
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
@@ -339,7 +353,10 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (app.Environment.IsDevelopment() || app.Environment.IsStaging())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(c => c.SwaggerEndpoint("/swagger/v1/swagger.json", "Memory Core API v1"));
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Memory Core API v1");
+    });
 }
 
 app.UseRouting();

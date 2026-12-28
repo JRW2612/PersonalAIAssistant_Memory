@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PersonalAIAssistant.Memory.Core.Interfaces.Security;
@@ -6,9 +7,11 @@ using PersonalAIAssistant.Memory.Core.Models.Security;
 namespace PersonalAIAssistant.Memory.Api.Controllers
 {
     [ApiController]
-    [Route("api/v1/ui")]
+    [Route("api/v{version:apiVersion}/ui")]
+[Route("api/ui")]
     [Authorize]
-    public class UiNavigationController : ControllerBase
+    [ApiVersion("1.0")]
+        public class UiNavigationController : ControllerBase
     {
         private readonly IUiCapabilitiesService _capabilitiesService;
         private readonly ISecurityAuditLogger _auditLogger;

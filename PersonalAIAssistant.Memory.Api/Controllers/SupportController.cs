@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -18,7 +19,9 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 /// </summary>
 [Authorize(Roles = "SupportAgent,Admin")]
 [ApiController]
-[Route("api/v1/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/[controller]")]
+[ApiVersion("1.0")]
 public class SupportController : ControllerBase
 {
     private readonly IAiMetricsLogger _aiMetrics;

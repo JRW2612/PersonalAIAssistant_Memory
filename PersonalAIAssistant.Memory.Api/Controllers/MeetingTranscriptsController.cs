@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using MediatR;
@@ -15,9 +16,13 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 /// <summary>Receives transcripts fetched by a user's authorized Teams, Zoom, or Meet connector.</summary>
 [Authorize]
 [ApiController]
-[Route("api/v1/meetings")]
+[Route("api/v{version:apiVersion}/meetings")]
+[Route("api/meetings")]
+[ApiVersion("1.0")]
 public sealed class MeetingTranscriptsController : ControllerBase
 {
+    private string ApiVersionSegment => RouteData.Values["version"]?.ToString() ?? "1";
+
     private static readonly IReadOnlyDictionary<string, (string Scope, string Source)> Platforms =
         new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase)
         {
@@ -134,6 +139,6 @@ public sealed class MeetingTranscriptsController : ControllerBase
             CorrelationId: $"meeting-{safeMeetingId}",
             DeterministicMemoryId: deterministicMemoryId), ct);
 
-        return Created($"/api/v1/memories/{memoryId}", new CreateMemoryResponseDto(memoryId));
+        return Created($"/api/v{ApiVersionSegment}/memories/{memoryId}", new CreateMemoryResponseDto(memoryId));
     }
 }

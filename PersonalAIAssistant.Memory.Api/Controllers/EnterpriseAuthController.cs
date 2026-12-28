@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -17,9 +18,11 @@ namespace PersonalAIAssistant.Memory.Api.Controllers
     /// token validation, claims normalization, and session token minting.
     /// </summary>
     [ApiController]
-    [Route("api/v1/auth/enterprise")]
+    [Route("api/v{version:apiVersion}/auth/enterprise")]
+[Route("api/auth/enterprise")]
     [Produces("application/json")]
-    public sealed class EnterpriseAuthController : ControllerBase
+    [ApiVersion("1.0")]
+        public sealed class EnterpriseAuthController : ControllerBase
     {
         private const int MaxOidcRequestBytes = 65_536;
         private const int MaxOidcTokenLength = 32_768;

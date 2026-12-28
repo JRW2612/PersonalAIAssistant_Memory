@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -12,9 +13,11 @@ using PersonalAIAssistant.Memory.Core.Interfaces.Security;
 namespace PersonalAIAssistant.Memory.Api.Controllers
 {
     [ApiController]
-    [Route("api/v1/workloads")]
+    [Route("api/v{version:apiVersion}/workloads")]
+[Route("api/workloads")]
     [Authorize]
-    public class WorkloadsController : ControllerBase
+    [ApiVersion("1.0")]
+        public class WorkloadsController : ControllerBase
     {
         private readonly IWorkloadIdentityRepository _repo;
         private readonly IWorkloadAuthenticationService _authService;

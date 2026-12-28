@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -12,7 +13,9 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 
 [Authorize]
 [ApiController]
-[Route("api/v1/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/[controller]")]
+[ApiVersion("1.0")]
 public class AgentToolsController : ControllerBase
 {
     private readonly IAgentToolService _toolService;

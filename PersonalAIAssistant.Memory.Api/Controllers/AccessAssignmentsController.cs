@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,8 +11,10 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 public record CreateAssignmentRequest(string UserId, string TargetResourceId, string PermissionLevel);
 
 [ApiController]
-[Route("api/v1/access-assignments")]
+[Route("api/v{version:apiVersion}/access-assignments")]
+[Route("api/access-assignments")]
 [Authorize]
+[ApiVersion("1.0")]
 public class AccessAssignmentsController : ControllerBase
 {
     private const string AssignmentPermissionClaim = "permission";

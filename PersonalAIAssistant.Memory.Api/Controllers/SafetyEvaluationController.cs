@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -43,7 +44,9 @@ public sealed record CompareEpisodesRequestDto(
 /// </summary>
 [Authorize]
 [ApiController]
-[Route("api/v1/safety")]
+[Route("api/v{version:apiVersion}/safety")]
+[Route("api/safety")]
+[ApiVersion("1.0")]
 public class SafetyEvaluationController : ControllerBase
 {
     private readonly IToolInterlockService _interlockService;

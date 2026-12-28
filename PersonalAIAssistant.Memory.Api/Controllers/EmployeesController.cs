@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +12,10 @@ namespace PersonalAIAssistant.Memory.Api.Controllers;
 public record UpdateEmployeeDto(Guid Id, string FullName, string Department);
 
 [ApiController]
-[Route("api/v1/[controller]")]
+[Route("api/v{version:apiVersion}/[controller]")]
+[Route("api/[controller]")]
 [Authorize]
+[ApiVersion("1.0")]
 public class EmployeesController : ControllerBase
 {
     private readonly IAuthorizationService _authorizationService;

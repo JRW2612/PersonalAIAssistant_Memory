@@ -51,6 +51,10 @@ Each provider still needs its app registration, transcript permission, and tenan
 
 Claude is available through the `anthropic` AI provider adapter. Configure `AI__Anthropic__ApiKey` and optionally `AI__Anthropic__Model`. When using the private AI gateway, configure `Upstreams__Anthropic__ApiKey` in the gateway's secret store; the gateway intentionally does not forward user-supplied provider credentials to external upstreams. For per-user Anthropic keys, disable the gateway for the memory API and call Anthropic directly. The provider participates in the same governance allowlist as Gemini and OpenAI.
 
+## API versioning
+
+The Memory API exposes the current contract as v1 at `/api/v1/...`. Existing unversioned `/api/...` routes remain available as compatibility aliases and resolve to v1. Swagger exposes the v1 contract, and responses advertise supported and deprecated versions. Add a v2 controller or action with `MapToApiVersion` only when its request, response, or behavior needs to differ from v1.
+
 ## Pluggable AI providers (zero-key local fallback)
 
 The API works out of the box with no API keys or external model daemon using the built-in `local` fallback provider for consolidation, compression, conservative explicit-fact extraction, and deterministic unit-normalized feature-hash embeddings.

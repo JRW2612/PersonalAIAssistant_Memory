@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,10 @@ using PersonalAIAssistant.Memory.Infrastructure.Security;
 namespace PersonalAIAssistant.Memory.Api.Controllers;
 
 [ApiController]
-[Route("api/v1/admin/dlq")]
+[Route("api/v{version:apiVersion}/admin/dlq")]
+[Route("api/admin/dlq")]
 [Authorize(Roles = "Admin,Administrator,ComplianceAuditor")]
+[ApiVersion("1.0")]
 public class DlqReplayController : ControllerBase
 {
     private readonly IAccessAssignmentRepository _repository;

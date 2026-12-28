@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,10 +10,14 @@ using PersonalAIAssistant.Memory.Core.Interfaces.Security;
 namespace PersonalAIAssistant.Memory.Api.Controllers
 {
     [ApiController]
-    [Route("api/v1/connections")]
+    [Route("api/v{version:apiVersion}/connections")]
+[Route("api/connections")]
     [Authorize]
-    public class ProviderConnectionsController : ControllerBase
+    [ApiVersion("1.0")]
+        public class ProviderConnectionsController : ControllerBase
     {
+        private string ApiVersionSegment => RouteData.Values["version"]?.ToString() ?? "1";
+
         private readonly IProviderConnectionRepository _repo;
         private readonly IProviderTokenService _tokenService;
         private readonly IOAuthStateManager _stateManager;
@@ -142,7 +147,7 @@ namespace PersonalAIAssistant.Memory.Api.Controllers
             var callbackUrl = redirectUri;
             if (string.IsNullOrWhiteSpace(callbackUrl))
             {
-                callbackUrl = $"{Request.Scheme}://{Request.Host}/api/v1/connections/{provider.ToLowerInvariant()}/callback";
+                callbackUrl = $"{Request.Scheme}://{Request.Host}/api/v{ApiVersionSegment}/connections/{provider.ToLowerInvariant()}/callback";
             }
 
             var scopeList = !string.IsNullOrWhiteSpace(scopes)
@@ -210,7 +215,7 @@ namespace PersonalAIAssistant.Memory.Api.Controllers
                 return BadRequest($"No OAuth handler configured for provider '{provider}'.");
             }
 
-            var redirectUri = $"{Request.Scheme}://{Request.Host}/api/v1/connections/{provider.ToLowerInvariant()}/callback";
+            var redirectUri = $"{Request.Scheme}://{Request.Host}/api/v{ApiVersionSegment}/connections/{provider.ToLowerInvariant()}/callback";
 
             try
             {
