@@ -50,3 +50,17 @@ The provider OAuth callback stores encrypted tokens and the scopes actually gran
 Each provider still needs its app registration, transcript permission, and tenant consent. A meeting end event or scheduled job should call the import endpoint; this service does not join or record meetings and does not create provider webhook subscriptions.
 
 Claude is available through the `anthropic` AI provider adapter. Configure `AI__Anthropic__ApiKey` and optionally `AI__Anthropic__Model`. When using the private AI gateway, configure `Upstreams__Anthropic__ApiKey` in the gateway's secret store; the gateway intentionally does not forward user-supplied provider credentials to external upstreams. For per-user Anthropic keys, disable the gateway for the memory API and call Anthropic directly. The provider participates in the same governance allowlist as Gemini and OpenAI.
+
+## Pluggable AI providers (zero-key local fallback)
+
+The API works out of the box with no API keys or external model daemon using the built-in `local` fallback provider for consolidation, compression, conservative explicit-fact extraction, and deterministic unit-normalized feature-hash embeddings.
+
+With `AI:Default` set to `auto` (the default), the factory selects the first configured provider in order (`gemini` → `openai` → `ollama` → `anthropic` → `local`). You can opt into any provider via standard environment variables or `AI:*` configuration keys:
+
+- **Built-in local fallback (default when no keys are set):** `AI_PROVIDER=local` (or omit all provider env vars).
+- **Gemini:** `GEMINI_API_KEY` (or `GOOGLE_API_KEY` / `AI__Gemini__ApiKey`), optional `GEMINI_MODEL`.
+- **OpenAI:** `OPENAI_API_KEY` (or `AI__OpenAi__ApiKey`), optional `OPENAI_MODEL`.
+- **Ollama:** `OLLAMA_BASE_URL` (or `OLLAMA_HOST`, e.g. `http://localhost:11434`), optional `OLLAMA_MODEL` (default `llama3.2`) and `OLLAMA_EMBEDDING_MODEL` (default `nomic-embed-text`).
+- **Anthropic:** `ANTHROPIC_API_KEY` (or `AI__Anthropic__ApiKey`), optional `ANTHROPIC_MODEL`.
+
+Override the selected provider explicitly with `AI_PROVIDER=<local|gemini|openai|ollama|anthropic|auto>` (or `AI__Default`). The AI gateway is used when both `AiGateway:Enabled=true` and `AiGateway:InternalAuthToken` is set; otherwise configured providers are called directly.

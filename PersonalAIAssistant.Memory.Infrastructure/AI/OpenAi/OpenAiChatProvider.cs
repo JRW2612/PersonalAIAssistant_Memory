@@ -26,6 +26,7 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
         private readonly IAiMetricsLogger _metrics;
         private readonly IAiGovernanceValidator _governance;
         private readonly IUserContext _userContext;
+        private readonly IProviderTokenService? _tokenService;
 
         private static readonly JsonSerializerOptions JsonOpts = new()
         {
@@ -40,7 +41,8 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
             ILogger<OpenAiChatProvider> logger,
             IAiMetricsLogger metrics,
             IAiGovernanceValidator governance,
-            IUserContext userContext)
+            IUserContext userContext,
+            IProviderTokenService? tokenService = null)
         {
             _http = httpFactory.CreateClient("openai");
             _opts = opts.Value.OpenAi;
@@ -49,6 +51,7 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
             _metrics = metrics;
             _governance = governance;
             _userContext = userContext;
+            _tokenService = tokenService;
         }
 
         public async Task<string> GetResponseAsync(string prompt, CancellationToken ct)
@@ -58,6 +61,26 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
 
             return await pipeline.ExecuteAsync(async token =>
             {
+                var apiKey = _userContext.GetApiKey("openai")
+                    ?? _userContext.GetApiKey(ProviderName);
+
+                if (string.IsNullOrWhiteSpace(apiKey) && _tokenService != null && !string.IsNullOrWhiteSpace(_userContext.UserId))
+                {
+                    apiKey = await _tokenService.GetValidAccessTokenAsync(_userContext.UserId, "openai", "ai.generate", token);
+                }
+
+                if (!AiProviderOptions.IsUsableApiKey(apiKey))
+                {
+                    apiKey = AiProviderOptions.IsUsableApiKey(_opts.ApiKey) ? _opts.ApiKey : null;
+                }
+
+                if (string.IsNullOrWhiteSpace(apiKey))
+                {
+                    throw new InvalidOperationException(
+                        $"[OpenAI] No API key or connected account available for user '{_userContext.UserId}'. " +
+                        "Set OPENAI_API_KEY (or AI:OpenAi:ApiKey), connect an account, or use the built-in local fallback.");
+                }
+
                 var request = new ChatRequest
                 {
                     Model = _opts.ConsolidationModel,
@@ -69,10 +92,11 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
                 _logger.LogDebug("[OpenAI] Sending request — model: {Model}, prompt length: {Len}",
                     request.Model, prompt.Length);
 
-                var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
+                using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "chat/completions")
                 {
                     Content = JsonContent.Create(request, options: JsonOpts)
                 };
+                httpRequest.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
                 httpRequest.Headers.TryAddWithoutValidation("X-AI-User-Id", string.IsNullOrWhiteSpace(_userContext.UserId) ? "system" : _userContext.UserId);
                 httpRequest.Headers.TryAddWithoutValidation("X-AI-Model", request.Model);
                 httpRequest.Headers.TryAddWithoutValidation("X-AI-Operation", "chat");

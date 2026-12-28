@@ -245,7 +245,7 @@ sealed class ProviderRoute
         if (string.IsNullOrWhiteSpace(path) || path.Contains("..", StringComparison.Ordinal) || !Regex.IsMatch(path, "^[A-Za-z0-9_./:-]+$")) return null;
         var section = provider.ToLowerInvariant() switch
         {
-            "openai" => "Upstreams:OpenAi", "google" => "Upstreams:Google", "anthropic" => "Upstreams:Anthropic", "local" => "Upstreams:Local", _ => null
+            "openai" => "Upstreams:OpenAi", "google" => "Upstreams:Google", "anthropic" => "Upstreams:Anthropic", "ollama" => "Upstreams:Ollama", "local" => "Upstreams:Local", _ => null
         };
         if (section is null) return null;
         var baseUrl = config[$"{section}:BaseUrl"];

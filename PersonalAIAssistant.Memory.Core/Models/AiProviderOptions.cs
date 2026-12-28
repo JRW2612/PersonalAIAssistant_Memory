@@ -13,17 +13,38 @@ namespace PersonalAIAssistant.Memory.Core.Models
 
         /// <summary>
         /// The provider name to use when no per-request override is supplied.
-        /// Valid values: "openai", "gemini".
+        /// Valid values: "auto", "local", "gemini", "openai", "ollama", "anthropic".
+        /// "auto" selects the first configured external provider (Gemini → OpenAI → Ollama → Anthropic)
+        /// and falls back to the built-in "local" provider when no API keys or endpoints are set.
         /// </summary>
-        public string Default { get; set; } = "openai";
+        public string Default { get; set; } = "auto";
 
         /// <summary>Whether AI calls are enabled at all (kill-switch).</summary>
         public bool Enabled { get; set; } = true;
 
+        /// <summary>
+        /// When true, falls back to the built-in "local" provider if the default remote provider
+        /// has no configured credentials or endpoint.
+        /// </summary>
+        public bool FallbackToLocal { get; set; } = true;
+
         public OpenAiOptions OpenAi { get; set; } = new();
         public GeminiOptions Gemini { get; set; } = new();
         public AnthropicOptions Anthropic { get; set; } = new();
+        public OllamaOptions Ollama { get; set; } = new();
+        public LocalAiOptions Local { get; set; } = new();
         public ChunkingOptions Chunking { get; set; } = new();
+
+        /// <summary>Returns true when a key is non-empty and not an obvious placeholder template.</summary>
+        public static bool IsUsableApiKey(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var trimmed = value.Trim();
+            if (trimmed.StartsWith("sk-placeholder", StringComparison.OrdinalIgnoreCase)) return false;
+            if (trimmed.StartsWith("REPLACE-WITH-", StringComparison.OrdinalIgnoreCase)) return false;
+            if (trimmed.Contains("${", StringComparison.Ordinal) && trimmed.Contains('}')) return false;
+            return true;
+        }
     }
 
     // ─────────────────────────────────────────────
@@ -91,6 +112,47 @@ namespace PersonalAIAssistant.Memory.Core.Models
         public string Model { get; set; } = "claude-haiku-4-5-20251001";
         public int MaxTokens { get; set; } = 1024;
         public double Temperature { get; set; } = 0.3;
+    }
+
+    /// <summary>
+    /// Ollama local/self-hosted LLM provider settings.
+    /// Configure via AI:Ollama:* or env vars OLLAMA_BASE_URL / OLLAMA_HOST, OLLAMA_MODEL, OLLAMA_EMBEDDING_MODEL.
+    /// </summary>
+    public sealed class OllamaOptions
+    {
+        public const string SectionName = "AI:Ollama";
+
+        /// <summary>Ollama server base URL (e.g. http://localhost:11434). Empty means Ollama is not configured.</summary>
+        public string BaseUrl { get; set; } = string.Empty;
+
+        /// <summary>Chat/completion model name (e.g. llama3.2, qwen2.5, mistral).</summary>
+        public string Model { get; set; } = "llama3.2";
+
+        /// <summary>Embedding model name (e.g. nomic-embed-text, mxbai-embed-large).</summary>
+        public string EmbeddingModel { get; set; } = "nomic-embed-text";
+
+        /// <summary>Maximum output tokens.</summary>
+        public int MaxTokens { get; set; } = 1024;
+
+        /// <summary>Sampling temperature.</summary>
+        public double Temperature { get; set; } = 0.3;
+
+        /// <summary>Request timeout in seconds.</summary>
+        public int TimeoutSeconds { get; set; } = 60;
+    }
+
+    /// <summary>
+    /// Built-in local fallback provider settings (zero API keys, zero external dependencies).
+    /// </summary>
+    public sealed class LocalAiOptions
+    {
+        public const string SectionName = "AI:Local";
+
+        /// <summary>Whether the built-in local fallback provider is enabled.</summary>
+        public bool Enabled { get; set; } = true;
+
+        /// <summary>Vector dimensionality for deterministic local embeddings.</summary>
+        public int EmbeddingDimensions { get; set; } = 1536;
     }
 
     // ─────────────────────────────────────────────

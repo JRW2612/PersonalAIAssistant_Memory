@@ -13,6 +13,8 @@ using PersonalAIAssistant.Memory.Core.Models;
 using PersonalAIAssistant.Memory.Events;
 using PersonalAIAssistant.Memory.Infrastructure.AI;
 using PersonalAIAssistant.Memory.Infrastructure.AI.Gemini;
+using PersonalAIAssistant.Memory.Infrastructure.AI.Local;
+using PersonalAIAssistant.Memory.Infrastructure.AI.Ollama;
 using PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi;
 using PersonalAIAssistant.Memory.Infrastructure.AI.Teams;
 using PersonalAIAssistant.Memory.Infrastructure.Context;
@@ -127,22 +129,124 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
         // ─────────────────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Registers OpenAI, Gemini, and Teams Webhook services.
+        /// Registers pluggable AI providers (built-in local fallback, Gemini, OpenAI, Ollama, Anthropic),
+        /// embedding services, and Teams Webhook services.
+        /// Supports standard environment variables (AI_PROVIDER, GEMINI_API_KEY, OPENAI_API_KEY,
+        /// ANTHROPIC_API_KEY, OLLAMA_BASE_URL / OLLAMA_HOST, OLLAMA_MODEL, OLLAMA_EMBEDDING_MODEL)
+        /// in addition to hierarchical AI:* configuration keys.
         /// </summary>
         public static IServiceCollection AddAiProviders(
             this IServiceCollection services,
             IConfiguration configuration)
         {
-            // ── Bind strongly-typed options ──────────────────────────────────
+            // ── Bind strongly-typed options + env-var fallbacks ──────────────
+            var resolvedOllamaBaseUrl = NormalizeOllamaBaseUrl(
+                FirstNonEmpty(
+                    configuration["AI:Ollama:BaseUrl"],
+                    configuration["OLLAMA_BASE_URL"],
+                    configuration["OLLAMA_HOST"]));
+
+            void ApplyProviderEnvFallbacks(AiProviderOptions opts)
+            {
+                if (string.IsNullOrWhiteSpace(opts.Default))
+                {
+                    var envDefault = configuration["AI_PROVIDER"];
+                    opts.Default = string.IsNullOrWhiteSpace(envDefault) ? "auto" : envDefault.Trim();
+                }
+                else if (string.Equals(opts.Default, "auto", StringComparison.OrdinalIgnoreCase))
+                {
+                    var envDefault = configuration["AI_PROVIDER"];
+                    if (!string.IsNullOrWhiteSpace(envDefault)) opts.Default = envDefault.Trim();
+                }
+
+                ApplyOpenAiEnvFallbacks(opts.OpenAi);
+                ApplyGeminiEnvFallbacks(opts.Gemini);
+                ApplyAnthropicEnvFallbacks(opts.Anthropic);
+                ApplyOllamaEnvFallbacks(opts.Ollama);
+            }
+
+            void ApplyOpenAiEnvFallbacks(OpenAiOptions opts)
+            {
+                if (!AiProviderOptions.IsUsableApiKey(opts.ApiKey))
+                {
+                    var envKey = configuration["OPENAI_API_KEY"];
+                    if (AiProviderOptions.IsUsableApiKey(envKey)) opts.ApiKey = envKey!.Trim();
+                }
+                var envModel = configuration["OPENAI_MODEL"];
+                if (!string.IsNullOrWhiteSpace(envModel) && string.IsNullOrWhiteSpace(configuration["AI:OpenAi:ConsolidationModel"]))
+                {
+                    opts.ConsolidationModel = envModel.Trim();
+                }
+            }
+
+            void ApplyGeminiEnvFallbacks(GeminiOptions opts)
+            {
+                if (!AiProviderOptions.IsUsableApiKey(opts.ApiKey))
+                {
+                    var envKey = FirstNonEmpty(configuration["GEMINI_API_KEY"], configuration["GOOGLE_API_KEY"]);
+                    if (AiProviderOptions.IsUsableApiKey(envKey)) opts.ApiKey = envKey!.Trim();
+                }
+                var envModel = configuration["GEMINI_MODEL"];
+                if (!string.IsNullOrWhiteSpace(envModel) && string.IsNullOrWhiteSpace(configuration["AI:Gemini:ConsolidationModel"]))
+                {
+                    opts.ConsolidationModel = envModel.Trim();
+                }
+            }
+
+            void ApplyAnthropicEnvFallbacks(AnthropicOptions opts)
+            {
+                if (!AiProviderOptions.IsUsableApiKey(opts.ApiKey))
+                {
+                    var envKey = configuration["ANTHROPIC_API_KEY"];
+                    if (AiProviderOptions.IsUsableApiKey(envKey)) opts.ApiKey = envKey!.Trim();
+                }
+                var envModel = configuration["ANTHROPIC_MODEL"];
+                if (!string.IsNullOrWhiteSpace(envModel) && string.IsNullOrWhiteSpace(configuration["AI:Anthropic:Model"]))
+                {
+                    opts.Model = envModel.Trim();
+                }
+            }
+
+            void ApplyOllamaEnvFallbacks(OllamaOptions opts)
+            {
+                if (string.IsNullOrWhiteSpace(opts.BaseUrl) && !string.IsNullOrWhiteSpace(resolvedOllamaBaseUrl))
+                {
+                    opts.BaseUrl = resolvedOllamaBaseUrl;
+                }
+                else if (!string.IsNullOrWhiteSpace(opts.BaseUrl))
+                {
+                    opts.BaseUrl = NormalizeOllamaBaseUrl(opts.BaseUrl);
+                }
+
+                var envModel = configuration["OLLAMA_MODEL"];
+                if (!string.IsNullOrWhiteSpace(envModel) && string.IsNullOrWhiteSpace(configuration["AI:Ollama:Model"]))
+                {
+                    opts.Model = envModel.Trim();
+                }
+
+                var envEmbedModel = configuration["OLLAMA_EMBEDDING_MODEL"];
+                if (!string.IsNullOrWhiteSpace(envEmbedModel) && string.IsNullOrWhiteSpace(configuration["AI:Ollama:EmbeddingModel"]))
+                {
+                    opts.EmbeddingModel = envEmbedModel.Trim();
+                }
+            }
+
             services.Configure<AiProviderOptions>(configuration.GetSection(AiProviderOptions.SectionName));
+            services.PostConfigure<AiProviderOptions>(ApplyProviderEnvFallbacks);
             services.Configure<AiGatewayOptions>(configuration.GetSection(AiGatewayOptions.SectionName));
             services.Configure<MemoryIngestionOptions>(configuration.GetSection(MemoryIngestionOptions.SectionName));
             services.Configure<AutomaticMemoryOptions>(configuration.GetSection(AutomaticMemoryOptions.SectionName));
             services.Configure<AiGovernanceOptions>(configuration.GetSection(AiGovernanceOptions.SectionName));
             services.AddSingleton<IAiGovernanceValidator, CorporateAiGovernanceValidator>();
             services.Configure<OpenAiOptions>(configuration.GetSection(OpenAiOptions.SectionName));
+            services.PostConfigure<OpenAiOptions>(ApplyOpenAiEnvFallbacks);
             services.Configure<GeminiOptions>(configuration.GetSection(GeminiOptions.SectionName));
+            services.PostConfigure<GeminiOptions>(ApplyGeminiEnvFallbacks);
             services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));
+            services.PostConfigure<AnthropicOptions>(ApplyAnthropicEnvFallbacks);
+            services.Configure<OllamaOptions>(configuration.GetSection(OllamaOptions.SectionName));
+            services.PostConfigure<OllamaOptions>(ApplyOllamaEnvFallbacks);
+            services.Configure<LocalAiOptions>(configuration.GetSection(LocalAiOptions.SectionName));
             services.Configure<TeamsOptions>(configuration.GetSection(TeamsOptions.SectionName));
             services.Configure<ProviderConnectionOptions>(configuration.GetSection(ProviderConnectionOptions.SectionName));
             services.Configure<ConversationBufferOptions>(configuration.GetSection(ConversationBufferOptions.SectionName));
@@ -165,11 +269,17 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
             services.AddSingleton<ITrajectoryEpisodeRepository, InMemoryTrajectoryEpisodeRepository>();
             services.AddSingleton<ISafetyEvaluationService, SafetyEvaluationService>();
 
-            // Provider clients address either the private AI gateway (if enabled) or official provider endpoints directly.
+            // Provider clients address the private AI gateway only when it is enabled AND has an internal auth token;
+            // otherwise they call official provider endpoints (or configured Ollama URL) directly.
             var gateway = configuration.GetSection(AiGatewayOptions.SectionName).Get<AiGatewayOptions>() ?? new AiGatewayOptions();
+            var useGateway = gateway.Enabled
+                && !string.IsNullOrWhiteSpace(gateway.InternalAuthToken)
+                && Uri.TryCreate(gateway.BaseUrl, UriKind.Absolute, out _);
+            Uri? gatewayBaseUrl = useGateway ? new Uri(gateway.BaseUrl) : null;
+            var ollamaTimeoutSeconds = Math.Max(5, configuration.GetValue("AI:Ollama:TimeoutSeconds", 60));
 
             // ── Named HttpClients with Polly Resilience ──────────────────────
-            if (gateway.Enabled && Uri.TryCreate(gateway.BaseUrl, UriKind.Absolute, out var gatewayBaseUrl))
+            if (useGateway && gatewayBaseUrl is not null)
             {
                 services.AddHttpClient("openai", client =>
                 {
@@ -189,6 +299,13 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
                 {
                     client.BaseAddress = new Uri(gatewayBaseUrl, "anthropic/");
                     client.Timeout = TimeSpan.FromSeconds(gateway.TimeoutSeconds);
+                    client.DefaultRequestHeaders.Add("X-AI-Gateway-Key", gateway.InternalAuthToken);
+                }).AddStandardResilienceHandler();
+
+                services.AddHttpClient("ollama", client =>
+                {
+                    client.BaseAddress = new Uri(gatewayBaseUrl, "ollama/");
+                    client.Timeout = TimeSpan.FromSeconds(ollamaTimeoutSeconds);
                     client.DefaultRequestHeaders.Add("X-AI-Gateway-Key", gateway.InternalAuthToken);
                 }).AddStandardResilienceHandler();
             }
@@ -211,6 +328,16 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
                     client.BaseAddress = new Uri("https://api.anthropic.com/v1/");
                     client.Timeout = TimeSpan.FromSeconds(60);
                 }).AddStandardResilienceHandler();
+
+                services.AddHttpClient("ollama", client =>
+                {
+                    if (!string.IsNullOrWhiteSpace(resolvedOllamaBaseUrl)
+                        && Uri.TryCreate(resolvedOllamaBaseUrl, UriKind.Absolute, out var ollamaUri))
+                    {
+                        client.BaseAddress = ollamaUri;
+                    }
+                    client.Timeout = TimeSpan.FromSeconds(ollamaTimeoutSeconds);
+                }).AddStandardResilienceHandler();
             }
 
             services.AddHttpClient("teams", client =>
@@ -219,12 +346,16 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
             }).AddStandardResilienceHandler();
 
             // ── Provider implementations ─────────────────────────────────────
+            services.AddScoped<IAIProvider, LocalChatProvider>();
             services.AddScoped<IAIProvider, OpenAiChatProvider>();
             services.AddScoped<IAIProvider, GeminiChatProvider>();
+            services.AddScoped<IAIProvider, OllamaChatProvider>();
             services.AddScoped<IAIProvider, PersonalAIAssistant.Memory.Infrastructure.AI.Anthropic.AnthropicChatProvider>();
             services.AddScoped<IAIProviderFactory, AIProviderFactory>();
 
-            // Embeddings and LLM Compression Services (Multimodal CLIP + Gemini + Router)
+            // Embeddings and LLM Compression Services (Built-in Local + Ollama + OpenAI/CLIP + Gemini + Router)
+            services.AddSingleton<LocalFallbackEmbeddingService>();
+            services.AddScoped<OllamaEmbeddingService>();
             services.AddScoped<PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi.OpenAiEmbeddingService>();
             services.AddScoped<PersonalAIAssistant.Memory.Infrastructure.AI.Gemini.GeminiMultimodalEmbeddingService>();
             services.AddScoped<IEmbeddingService, PersonalAIAssistant.Memory.Infrastructure.AI.MultimodalEmbeddingRouter>();
@@ -382,6 +513,26 @@ namespace PersonalAIAssistant.Memory.Infrastructure.Extensions
             }
 
             return services;
+        }
+
+        private static string? FirstNonEmpty(params string?[] values)
+        {
+            foreach (var value in values)
+            {
+                if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
+            }
+            return null;
+        }
+
+        private static string NormalizeOllamaBaseUrl(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+            var trimmed = raw.Trim();
+            if (!trimmed.Contains("://", StringComparison.Ordinal))
+            {
+                trimmed = $"http://{trimmed}";
+            }
+            return trimmed.EndsWith('/') ? trimmed : $"{trimmed}/";
         }
     }
 }

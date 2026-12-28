@@ -94,7 +94,10 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.Gemini
                 }
 
                 // 3. Fallback to static server configuration if available
-                apiKey ??= (!string.IsNullOrWhiteSpace(_opts.ApiKey) ? _opts.ApiKey : null);
+                if (!AiProviderOptions.IsUsableApiKey(apiKey))
+                {
+                    apiKey = AiProviderOptions.IsUsableApiKey(_opts.ApiKey) ? _opts.ApiKey : null;
+                }
 
                 if (string.IsNullOrWhiteSpace(apiKey))
                 {

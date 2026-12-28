@@ -42,6 +42,7 @@ services:
       - Upstreams__OpenAi__Authorization=Bearer ${OPENAI_API_KEY:-}
       - Upstreams__Google__ApiKey=${GOOGLE_AI_API_KEY:-}
       - Upstreams__Anthropic__ApiKey=${ANTHROPIC_API_KEY:-}
+      - Upstreams__Ollama__BaseUrl=${OLLAMA_BASE_URL:-http://host.docker.internal:11434/}
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m

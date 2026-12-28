@@ -7,6 +7,7 @@ using PersonalAIAssistant.Memory.Core.DTOs;
 using PersonalAIAssistant.Memory.Core.Interfaces.AI;
 using PersonalAIAssistant.Memory.Core.Interfaces.Security;
 using PersonalAIAssistant.Memory.Core.Models;
+using PersonalAIAssistant.Memory.Infrastructure.AI.Local;
 
 namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
 {
@@ -34,10 +35,17 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
 
         public async Task<EmbeddingResult> GenerateEmbeddingAsync(string text, CancellationToken ct)
         {
-            if (!_gateway.Enabled || string.IsNullOrWhiteSpace(_gateway.InternalAuthToken))
+            var useGateway = _gateway.Enabled && !string.IsNullOrWhiteSpace(_gateway.InternalAuthToken);
+            var apiKey = _userContext.GetApiKey("openai");
+            if (!AiProviderOptions.IsUsableApiKey(apiKey))
             {
-                _logger.LogDebug("AI gateway is not configured. Returning deterministic dummy embedding vector for local testing.");
-                return GenerateDummyEmbedding(text);
+                apiKey = AiProviderOptions.IsUsableApiKey(_options.ApiKey) ? _options.ApiKey : null;
+            }
+
+            if (!useGateway && string.IsNullOrWhiteSpace(apiKey))
+            {
+                _logger.LogDebug("OpenAI embeddings are not configured. Returning built-in local embedding vector.");
+                return LocalFallbackEmbeddingService.GenerateTextEmbedding(text, 1536);
             }
 
             var client = _httpClientFactory.CreateClient("openai");
@@ -53,6 +61,10 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
             {
                 Content = JsonContent.Create(requestBody)
             };
+            if (!string.IsNullOrWhiteSpace(apiKey))
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            }
             request.Headers.TryAddWithoutValidation("X-AI-User-Id", string.IsNullOrWhiteSpace(_userContext.UserId) ? "system" : _userContext.UserId);
             request.Headers.TryAddWithoutValidation("X-AI-Model", modelName);
             request.Headers.TryAddWithoutValidation("X-AI-Operation", "embedding");
@@ -77,10 +89,10 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.OpenAi
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Failed to call OpenAI Embeddings API. Falling back to dummy vector.");
+                _logger.LogError(ex, "Failed to call OpenAI Embeddings API. Falling back to built-in local vector.");
             }
 
-            return GenerateDummyEmbedding(text);
+            return LocalFallbackEmbeddingService.GenerateTextEmbedding(text, 1536);
         }
 
         public async Task<EmbeddingResult> GenerateVisualEmbeddingAsync(VisualContent visualContent, CancellationToken ct)

@@ -45,7 +45,10 @@ public sealed class AnthropicChatProvider : IAIProvider
             var apiKey = _userContext.GetApiKey(ProviderName);
             if (string.IsNullOrWhiteSpace(apiKey) && !string.IsNullOrWhiteSpace(_userContext.UserId))
                 apiKey = await _tokenService.GetValidAccessTokenAsync(_userContext.UserId, ProviderName, "ai.generate", token);
-            apiKey ??= string.IsNullOrWhiteSpace(_options.ApiKey) ? null : _options.ApiKey;
+            if (!AiProviderOptions.IsUsableApiKey(apiKey))
+            {
+                apiKey = AiProviderOptions.IsUsableApiKey(_options.ApiKey) ? _options.ApiKey : null;
+            }
             if (string.IsNullOrWhiteSpace(apiKey))
                 throw new InvalidOperationException("No Anthropic API key or connected account is available for this user.");
 

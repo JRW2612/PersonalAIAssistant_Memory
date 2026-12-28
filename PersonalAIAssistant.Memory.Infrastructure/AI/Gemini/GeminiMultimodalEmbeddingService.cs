@@ -112,7 +112,10 @@ namespace PersonalAIAssistant.Memory.Infrastructure.AI.Gemini
             {
                 apiKey = await _tokenService.GetValidAccessTokenAsync(_userContext.UserId, "gemini", "ai.generate", ct);
             }
-            apiKey ??= (!string.IsNullOrWhiteSpace(_opts.ApiKey) ? _opts.ApiKey : null);
+            if (!AiProviderOptions.IsUsableApiKey(apiKey))
+            {
+                apiKey = AiProviderOptions.IsUsableApiKey(_opts.ApiKey) ? _opts.ApiKey : null;
+            }
 
             if (!string.IsNullOrWhiteSpace(apiKey))
             {
